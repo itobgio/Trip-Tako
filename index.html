@@ -1,0 +1,1921 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Trip Tako">
+<meta id="meta-tc" name="theme-color" content="#F7F6F2">
+<title>Trip Tako · 旅途庶務</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{
+  --bg:#F7F6F2;
+  --card:#FFFFFF;
+  --bd:#ECEAE4;
+  --tx:#242427;
+  --mt:#787774;
+  --theme:#2B6CB0;
+  --theme-soft:#EBF4FF;
+  --ok:#2F855A;
+  --ok-soft:#E6FFFA;
+  --warn:#C05621;
+  --warn-soft:#FFFAF0;
+  --sh:0 6px 24px rgba(24,24,27,.045);
+  --sat:env(safe-area-inset-top,0px);
+  --sab:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC",sans-serif;font-size:15px;line-height:1.5;min-height:100vh;overflow-x:hidden}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+.shell{max-width:480px;margin:0 auto;min-height:100vh;padding:calc(12px + var(--sat)) 14px calc(98px + var(--sab));position:relative}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand-logo{width:36px;height:36px;border-radius:12px;background:var(--theme);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;flex-shrink:0;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.brand-info{min-width:0}
+.brand-title{font-size:16px;font-weight:800;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sync-pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--card);border:1px solid var(--bd);color:var(--mt)}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#A0AEC0}
+.sync-dot.live{background:#38A169;box-shadow:0 0 0 3px rgba(56,161,105,.18)}
+.sync-dot.syncing{background:#D69E2E}
+.top-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.pill-btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;box-shadow:0 2px 8px rgba(0,0,0,.03)}
+.pill-btn.primary{background:var(--theme);border-color:var(--theme);color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:var(--sh)}
+.card-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.card-title{font-size:15px;font-weight:800;display:flex;align-items:center;gap:6px}
+.sub-tx{font-size:12px;color:var(--mt)}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat-box{background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:10px 6px;text-align:center}
+.stat-num{font-size:18px;font-weight:900;color:var(--theme);line-height:1.2}
+.stat-lbl{font-size:11px;color:var(--mt);font-weight:700;margin-top:2px}
+/* World Map */
+.map-box{position:relative;width:100%;height:260px;background:#EEF3F8;border:1px solid var(--bd);border-radius:16px;overflow:hidden;user-select:none;touch-action:none}
+.map-box svg{width:100%;height:100%;display:block}
+.mhud{position:absolute;top:10px;left:10px;background:rgba(255,255,255,.94);border:1px solid var(--bd);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,.06);pointer-events:none;z-index:5;display:flex;align-items:center;gap:6px}
+.mctrl{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.95);box-shadow:0 3px 12px rgba(0,0,0,.09);border:1px solid var(--bd);z-index:5}
+.mbtn{width:34px;height:31px;border:none;border-bottom:1px solid var(--bd);background:transparent;color:var(--theme);font-size:15px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.mbtn:last-child{border-bottom:none;font-size:11px}
+.mleg{position:absolute;bottom:8px;left:10px;background:rgba(255,255,255,.94);border:1px solid var(--bd);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;color:var(--mt);pointer-events:none;z-index:5;display:flex;align-items:center;gap:10px}
+.dot-lit{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--theme);margin-right:4px}
+.dot-wish{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ED8936;margin-right:4px}
+/* Inputs & Lists */
+.inp{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--tx);outline:none;transition:border-color .15s}
+.inp:focus{border-color:var(--theme);background:#fff}
+.row{display:flex;gap:8px;align-items:center}
+.chip-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--bd);background:var(--bg);cursor:pointer}
+.chip.lit{background:var(--theme-soft);border-color:var(--theme);color:var(--theme)}
+.chip.wish{background:var(--warn-soft);border-color:#FBD38D;color:var(--warn)}
+/* Trip Strip & Days */
+.trip-bar{display:flex;align-items:center;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none}
+.trip-bar::-webkit-scrollbar{display:none}
+.trip-tab{padding:7px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--card);font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.trip-tab.active{background:var(--theme);border-color:var(--theme);color:#fff}
+.day-bar{display:flex;align-items:center;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none}
+.day-bar::-webkit-scrollbar{display:none}
+.day-pill{padding:6px 13px;border-radius:999px;border:1px solid var(--bd);background:var(--card);font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer}
+.day-pill.active{background:var(--tx);border-color:var(--tx);color:#fff}
+/* Route Map */
+.route-map-wrap{position:relative;width:100%;height:230px;border-radius:14px;overflow:hidden;border:1px solid var(--bd);margin-top:8px;z-index:1}
+/* Timeline */
+.tl-item{position:relative;padding-left:20px;border-left:2px solid var(--theme-soft);margin-left:8px;padding-bottom:14px}
+.tl-item:last-child{padding-bottom:2px}
+.tl-dot{position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--theme);border:2px solid #fff;box-shadow:0 0 0 2px var(--theme-soft)}
+.tl-card{background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:11px 12px}
+.tl-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.tl-time{font-size:12px;font-weight:800;color:var(--theme)}
+.tl-name{font-size:15px;font-weight:800;margin-top:1px}
+.tl-addr{font-size:12px;color:var(--mt);margin-top:3px;word-break:break-all}
+.tl-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mini-btn{padding:4px 9px;border-radius:8px;border:1px solid var(--bd);background:#fff;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.mini-btn.accent{background:var(--theme-soft);border-color:transparent;color:var(--theme)}
+.leg-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--mt);background:#fff;border:1px dashed var(--bd);border-radius:999px;padding:3px 10px;margin:6px 0 8px 18px}
+/* Subtabs */
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--bg);padding:4px;border-radius:14px;border:1px solid var(--bd);margin-bottom:12px}
+.seg-btn{border:none;background:transparent;padding:7px 4px;border-radius:10px;font-size:12px;font-weight:800;color:var(--mt);cursor:pointer}
+.seg-btn.active{background:var(--card);color:var(--tx);box-shadow:0 2px 6px rgba(0,0,0,.05)}
+/* Bottom Floating Capsule Nav */
+.nav-wrap{position:fixed;left:0;right:0;bottom:calc(12px + var(--sab));z-index:50;display:flex;justify-content:center;pointer-events:none;padding:0 14px}
+.nav-cap{pointer-events:auto;width:100%;max-width:452px;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--bd);border-radius:999px;padding:6px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;box-shadow:0 10px 30px rgba(24,24,27,.12)}
+.nav-btn{border:none;background:transparent;border-radius:999px;padding:7px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:800;color:var(--mt);cursor:pointer;transition:all .15s}
+.nav-btn .ico{font-size:17px;line-height:1}
+.nav-btn.active{background:var(--theme);color:#fff}
+/* Modal */
+.modal-bg{position:fixed;inset:0;background:rgba(24,24,27,.45);z-index:100;display:none;align-items:flex-end;justify-content:center;padding:12px}
+.modal-bg.open{display:flex}
+.modal-box{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:var(--card);border-radius:22px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.22)}
+.fld{margin-bottom:10px}
+.fld label{display:block;font-size:12px;font-weight:800;color:var(--mt);margin-bottom:4px}
+.ac-list{border:1px solid var(--bd);border-radius:12px;background:#fff;margin-top:4px;max-height:150px;overflow-y:auto}
+.ac-item{padding:8px 10px;font-size:12px;border-bottom:1px solid var(--bd);cursor:pointer}
+.ac-item:last-child{border-bottom:none}
+.ac-item:hover{background:var(--theme-soft)}
+.animal-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}
+.animal-opt{border:1px solid var(--bd);background:var(--bg);border-radius:12px;padding:8px 4px;text-align:center;cursor:pointer;font-size:11px;font-weight:700}
+.animal-opt.sel{border-color:var(--theme);background:var(--theme-soft);color:var(--theme)}
+.animal-opt span{display:block;font-size:22px;margin-bottom:2px}
+.toast{position:fixed;top:calc(16px + var(--sat));left:50%;transform:translateX(-50%);background:#242427;color:#fff;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:700;z-index:200;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
+.toast.show{opacity:1}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="toast" class="toast"></div>
+<div class="shell">
+  <!-- Header -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-logo" id="hdrAvatar">🐙</div>
+      <div class="brand-info">
+        <div class="brand-title" id="hdrTripTitle">Trip Tako · 旅途庶務</div>
+        <div class="sync-pill">
+          <span class="sync-dot" id="syncDot"></span>
+          <span id="syncStatusTx">連線中...</span>
+          <span id="hdrCodeBadge" style="color:var(--theme);margin-left:2px"></span>
+        </div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="pill-btn" onclick="openJoinModal()">＋ 代碼加入</button>
+      <button class="pill-btn primary" onclick="shareTripLink()">分享</button>
+    </div>
+  </div>
+
+  <!-- TAB 1: 足跡 -->
+  <section id="tab-home">
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">🛂 旅遊護照統計</div>
+        <span class="sub-tx" id="userBadgeTx"></span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-num" id="stLit">0</div><div class="stat-lbl">已點亮國家</div></div>
+        <div class="stat-box"><div class="stat-num" id="stWish" style="color:#DD6B20">0</div><div class="stat-lbl">待出發國家</div></div>
+        <div class="stat-box"><div class="stat-num" id="stTrips">1</div><div class="stat-lbl">規劃旅程</div></div>
+        <div class="stat-box"><div class="stat-num" id="stSpots">0</div><div class="stat-lbl">累積景點</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">🌍 世界足跡地圖</div>
+        <span class="sub-tx">點選國家或搜尋標記</span>
+      </div>
+      <div class="map-box" id="worldMapBox">
+        <div class="mhud" id="mapHud">點選地圖國家或下方搜尋</div>
+        <div class="mctrl">
+          <button class="mbtn" id="zmIn" title="放大">＋</button>
+          <button class="mbtn" id="zmOut" title="縮小">－</button>
+          <button class="mbtn" id="zmRst" title="重置">重置</button>
+        </div>
+        <div class="mleg">
+          <span><i class="dot-lit"></i>已點亮 <b id="legLit">0</b> 國</span>
+          <span><i class="dot-wish"></i>待出發 <b id="legWish">0</b> 國</span>
+        </div>
+      </div>
+
+      <!-- Country Search with IME Support -->
+      <div style="margin-top:10px">
+        <input id="countrySearchInp" class="inp" type="text" placeholder="輸入中文或英文搜尋國家（支援注音打字，如：台灣、日本、瑞士）" autocomplete="off">
+        <div id="countrySearchRes" class="chip-wrap"></div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="sub-tx" style="font-weight:800;margin-bottom:4px">已點亮足跡</div>
+        <div id="litList" class="chip-wrap"></div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="sub-tx" style="font-weight:800;margin-bottom:4px">待出發清單</div>
+        <div id="wishCountryList" class="chip-wrap"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: 行程 -->
+  <section id="tab-itin" class="hidden">
+    <div class="trip-bar" id="tripBar"></div>
+
+    <!-- Booking Vault -->
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">🎫 預訂資訊匣（航班 / 住宿 / 票券）</div>
+        <button class="mini-btn accent" onclick="openBookingModal()">＋ 新增憑證</button>
+      </div>
+      <div id="bookingList"></div>
+    </div>
+
+    <!-- Day Selector & Route Map -->
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">📅 每日行程與路線</div>
+        <div class="row">
+          <button class="mini-btn" onclick="toggleRouteMap()" id="btnToggleMap">🗺️ 當日路線地圖</button>
+          <button class="mini-btn accent" onclick="openSpotModal()">＋ 新增景點</button>
+        </div>
+      </div>
+
+      <div class="day-bar" id="dayBar"></div>
+
+      <div id="routeMapContainer" class="hidden">
+        <div id="dayRouteMap" class="route-map-wrap"></div>
+        <div class="sub-tx" style="margin-top:6px;text-align:right">點擊地圖編號圖釘可查看時間與開啟 Google Maps</div>
+      </div>
+
+      <div id="timelineList" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: 庶務 -->
+  <section id="tab-affairs" class="hidden">
+    <div class="seg">
+      <button class="seg-btn active" onclick="switchAffairSub('split',this)">💰 雙幣分帳</button>
+      <button class="seg-btn" onclick="switchAffairSub('wish',this)">✨ 許願池</button>
+      <button class="seg-btn" onclick="switchAffairSub('album',this)">🔒 相簿筆記</button>
+      <button class="seg-btn" onclick="switchAffairSub('check',this)">☑️ 行前清單</button>
+    </div>
+
+    <!-- Sub 1: Expense Splitter -->
+    <div id="aff-split">
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">💱 雙貨幣結算總覽</div>
+          <button class="mini-btn accent" onclick="openExpenseModal()">＋ 記一筆</button>
+        </div>
+        <div class="stats-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:10px">
+          <div class="stat-box"><div class="stat-num" id="expTotalOrig">0</div><div class="stat-lbl" id="expOrigLbl">當地幣總支出</div></div>
+          <div class="stat-box"><div class="stat-num" id="expTotalHome">NT$ 0</div><div class="stat-lbl">折合台幣總計</div></div>
+        </div>
+        <div id="settlementBox" style="background:var(--theme-soft);border-radius:12px;padding:10px;font-size:12px;margin-bottom:10px"></div>
+        <div id="expenseList"></div>
+      </div>
+    </div>
+
+    <!-- Sub 2: Wishlist -->
+    <div id="aff-wish" class="hidden">
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">✨ 旅伴景點許願池</div>
+          <button class="mini-btn accent" onclick="openWishModal()">＋ 提議景點</button>
+        </div>
+        <div id="wishlistBox"></div>
+      </div>
+    </div>
+
+    <!-- Sub 3: Locked Album & Notes -->
+    <div id="aff-album" class="hidden">
+      <div class="card" id="albumLockCard">
+        <div class="card-hd"><div class="card-title">🔐 重要證件與私密相簿</div></div>
+        <p class="sub-tx" style="margin-bottom:10px">輸入 4 位數密碼解鎖護照影本、保險單與憑證相簿（預設密碼：0000）</p>
+        <div class="row">
+          <input id="pinInput" class="inp" type="password" inputmode="numeric" maxlength="4" placeholder="輸入 4 位數密碼">
+          <button class="pill-btn primary" onclick="unlockAlbum()">解鎖</button>
+        </div>
+      </div>
+
+      <div class="card hidden" id="albumContentCard">
+        <div class="card-hd">
+          <div class="card-title">🖼️ 共享憑證相簿</div>
+          <div class="row">
+            <label class="mini-btn accent" style="cursor:pointer">＋ 上傳圖片<input type="file" accept="image/*" class="hidden" onchange="handleAlbumUpload(event)"></label>
+            <button class="mini-btn" onclick="lockAlbum()">上鎖</button>
+          </div>
+        </div>
+        <div id="albumGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><div class="card-title">📝 旅途共同筆記與留言板</div></div>
+        <div class="row" style="margin-bottom:10px">
+          <input id="noteInp" class="inp" type="text" placeholder="寫下集合提醒、Wi-Fi 密碼或備忘...">
+          <button class="pill-btn primary" onclick="addNote()">張貼</button>
+        </div>
+        <div id="noteList"></div>
+      </div>
+    </div>
+
+    <!-- Sub 4: Checklist -->
+    <div id="aff-check" class="hidden">
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">🧳 行前打包與待辦清單</div>
+          <span class="sub-tx" id="checkProgress">0/0</span>
+        </div>
+        <div class="row" style="margin-bottom:10px">
+          <input id="checkInp" class="inp" type="text" placeholder="新增攜帶物品或行前待辦...">
+          <button class="pill-btn primary" onclick="addCheckItem()">新增</button>
+        </div>
+        <div id="checkList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: 設定 -->
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">🐾 我的動物身分與旅伴管理</div>
+        <button class="mini-btn accent" onclick="openMemberModal()">＋ 新增旅伴</button>
+      </div>
+      <div id="memberList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><div class="card-title">☁️ 6 碼邀請碼雲端同步</div></div>
+      <div class="fld">
+        <label>目前行程邀請碼（分享給旅伴輸入即可即時同步）</label>
+        <div class="row">
+          <input id="setInviteCode" class="inp" type="text" readonly style="font-weight:900;letter-spacing:2px;text-align:center">
+          <button class="pill-btn primary" onclick="copyInviteCode()">複製代碼</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="mini-btn" onclick="forceCloudPush()">⬆️ 立即上傳同步</button>
+        <button class="mini-btn" onclick="forceCloudPull()">⬇️ 從雲端重新讀取</button>
+        <button class="mini-btn" onclick="createNewTrip()">＋ 建立新行程</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><div class="card-title">🎨 主題配色、匯率與相簿密碼</div></div>
+      <div class="fld">
+        <label>手札純色主題</label>
+        <div class="row" id="themeSwatches" style="flex-wrap:wrap"></div>
+      </div>
+      <div class="row">
+        <div class="fld" style="flex:1">
+          <label>當地幣別代碼</label>
+          <input id="setCurrCode" class="inp" type="text" placeholder="如 JPY, KRW, EUR" onchange="updateCurrencySetting()">
+        </div>
+        <div class="fld" style="flex:1">
+          <label>1 當地幣 ＝ 台幣 (TWD)</label>
+          <input id="setCurrRate" class="inp" type="number" step="0.0001" placeholder="如 0.215" onchange="updateCurrencySetting()">
+        </div>
+      </div>
+      <div class="fld">
+        <label>修改相簿 4 位數密碼</label>
+        <div class="row">
+          <input id="setAlbumPin" class="inp" type="password" inputmode="numeric" maxlength="4" placeholder="輸入新 4 位數密碼">
+          <button class="pill-btn" onclick="saveAlbumPin()">更新密碼</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Bottom Navigation -->
+<div class="nav-wrap">
+  <nav class="nav-cap">
+    <button class="nav-btn active" onclick="switchTab('home',this)"><span class="ico">🌍</span>足跡</button>
+    <button class="nav-btn" onclick="switchTab('itin',this)"><span class="ico">🗓️</span>行程</button>
+    <button class="nav-btn" onclick="switchTab('affairs',this)"><span class="ico">🧾</span>庶務</button>
+    <button class="nav-btn" onclick="switchTab('settings',this)"><span class="ico">⚙️</span>設定</button>
+  </nav>
+</div>
+
+<!-- MODAL: Join Trip by 6-Char Code -->
+<div id="joinModal" class="modal-bg" onclick="if(event.target===this)closeModal('joinModal')">
+  <div class="modal-box">
+    <div class="card-hd"><div class="card-title">🔗 輸入 6 碼邀請碼加入行程</div><button class="mini-btn" onclick="closeModal('joinModal')">✕</button></div>
+    <p class="sub-tx" style="margin-bottom:10px">輸入親友分享的 6 碼邀請碼，即可即時載入並同步同一份行程、路線與分帳。</p>
+    <div class="fld">
+      <input id="joinCodeInp" class="inp" type="text" maxlength="12" placeholder="輸入 6 碼代碼（例如：K8M2P9）" style="text-transform:uppercase;font-weight:800;letter-spacing:2px;text-align:center">
+    </div>
+    <button class="pill-btn primary" style="width:100%;justify-content:center;padding:11px" onclick="confirmJoinTrip()">確認加入並同步</button>
+  </div>
+</div>
+
+<!-- MODAL: Add/Edit Spot -->
+<div id="spotModal" class="modal-bg" onclick="if(event.target===this)closeModal('spotModal')">
+  <div class="modal-box">
+    <div class="card-hd"><div class="card-title" id="spotModalTitle">📍 新增行程景點</div><button class="mini-btn" onclick="closeModal('spotModal')">✕</button></div>
+    <input type="hidden" id="editSpotId">
+    <div class="row">
+      <div class="fld" style="width:110px">
+        <label>時間</label>
+        <input id="spTime" class="inp" type="time" value="10:00">
+      </div>
+      <div class="fld" style="flex:1">
+        <label>類型</label>
+        <select id="spCat" class="inp">
+          <option value="景點">📸 景點</option>
+          <option value="美食">🍜 美食</option>
+          <option value="交通">🚄 交通</option>
+          <option value="住宿">🏨 住宿</option>
+          <option value="購物">🛍️ 購物</option>
+        </select>
+      </div>
+    </div>
+    <div class="fld">
+      <label>地點名稱</label>
+      <input id="spName" class="inp" type="text" placeholder="例如：清水寺、一蘭拉麵">
+    </div>
+    <div class="fld">
+      <label>完整地址 / 地標（輸入可自動搜尋精準座標）</label>
+      <div class="row">
+        <input id="spAddr" class="inp" type="text" placeholder="輸入街道地址或地標名稱" oninput="debouncedAddrSearch(this.value)">
+        <button class="mini-btn accent" type="button" onclick="searchAddressNow()">定位</button>
+      </div>
+      <div id="addrAcList" class="ac-list hidden"></div>
+      <div id="spCoordTx" class="sub-tx" style="margin-top:4px">尚未鎖定座標（系統將自動定位）</div>
+    </div>
+    <div class="row">
+      <div class="fld" style="flex:1">
+        <label>預估花費（當地幣）</label>
+        <input id="spCost" class="inp" type="number" placeholder="0">
+      </div>
+      <div class="fld" style="flex:1">
+        <label>備註</label>
+        <input id="spNote" class="inp" type="text" placeholder="預約代號或注意事項">
+      </div>
+    </div>
+    <button class="pill-btn primary" style="width:100%;justify-content:center;padding:11px;margin-top:6px" onclick="saveSpot()">儲存行程</button>
+  </div>
+</div>
+
+<!-- MODAL: Add Booking -->
+<div id="bookingModal" class="modal-bg" onclick="if(event.target===this)closeModal('bookingModal')">
+  <div class="modal-box">
+    <div class="card-hd"><div class="card-title">🎫 新增預訂憑證</div><button class="mini-btn" onclick="closeModal('bookingModal')">✕</button></div>
+    <div class="fld">
+      <label>類別</label>
+      <select id="bkType" class="inp">
+        <option value="✈️ 航班">✈️ 航班</option>
+        <option value="🏨 住宿">🏨 住宿</option>
+        <option value="🎟️ 票券">🎟️ 票券</option>
+        <option value="🚗 租車">🚗 租車</option>
+      </select>
+    </div>
+    <div class="fld"><label>名稱</label><input id="bkTitle" class="inp" type="text" placeholder="如：星宇航空 JX800 / 京都格蘭比亞"></div>
+    <div class="fld"><label>訂位代號 / 憑證號碼</label><input id="bkCode" class="inp" type="text" placeholder="如：ABC123"></div>
+    <div class="fld"><label>時間 / 備註</label><input id="bkNote" class="inp" type="text" placeholder="如：12/10 08:30 起飛、第二航廈"></div>
+    <button class="pill-btn primary" style="width:100%;justify-content:center;padding:11px" onclick="saveBooking()">儲存憑證</button>
+  </div>
+</div>
+
+<!-- MODAL: Add Expense -->
+<div id="expenseModal" class="modal-bg" onclick="if(event.target===this)closeModal('expenseModal')">
+  <div class="modal-box">
+    <div class="card-hd"><div class="card-title">💰 新增分帳支出</div><button class="mini-btn" onclick="closeModal('expenseModal')">✕</button></div>
+    <div class="fld"><label>項目名稱</label><input id="exTitle" class="inp" type="text" placeholder="如：燒肉晚餐、新幹線車票"></div>
+    <div class="row">
+      <div class="fld" style="flex:1">
+        <label>幣別</label>
+        <select id="exCurr" class="inp">
+          <option value="LOCAL">當地外幣</option>
+          <option value="TWD">台幣 (TWD)</option>
+        </select>
+      </div>
+      <div class="fld" style="flex:1">
+        <label>金額</label>
+        <input id="exAmt" class="inp" type="number" placeholder="0">
+      </div>
+    </div>
+    <div class="fld">
+      <label>誰先代墊付款？</label>
+      <select id="exPayer" class="inp"></select>
+    </div>
+    <div class="fld">
+      <label>分攤旅伴（勾選參與分攤的人）</label>
+      <div id="exSplitChecks" class="chip-wrap"></div>
+    </div>
+    <button class="pill-btn primary" style="width:100%;justify-content:center;padding:11px;margin-top:8px" onclick="saveExpense()">儲存並同步分帳</button>
+  </div>
+</div>
+
+<!-- MODAL: Add Wish -->
+<div id="wishModal" class="modal-bg" onclick="if(event.target===this)closeModal('wishModal')">
+  <div class="modal-box">
+    <div class="card-hd"><div class="card-title">✨ 新增許願景點</div><button class="mini-btn" onclick="closeModal('wishModal')">✕</button></div>
+    <div class="fld"><label>想去的景點或餐廳</label><input id="wsName" class="inp" type="text" placeholder="如：嵐山小火車、敘敘苑"></div>
+    <div class="fld"><label>地址或區域（選填）</label><input id="wsAddr" class="inp" type="text" placeholder="如：京都市右京區"></div>
+    <div class="fld"><label>推薦原因</label><input id="wsNote" class="inp" type="text" placeholder="必吃和牛午間套餐！"></div>
+    <button class="pill-btn primary" style="width:100%;justify-content:center;padding:11px" onclick="saveWish()">加入許願池</button>
+  </div>
+</div>
+
+<!-- MODAL: Add/Edit Member & Animal Picker -->
+<div id="memberModal" class="modal-bg" onclick="if(event.target===this)closeModal('memberModal')">
+  <div class="modal-box">
+    <div class="card-hd"><div class="card-title" id="memModalTitle">🐾 選擇純動物頭像與旅伴資料</div><button class="mini-btn" onclick="closeModal('memberModal')">✕</button></div>
+    <input type="hidden" id="editMemId">
+    <div class="row">
+      <div class="fld" style="flex:1"><label>旅伴暱稱</label><input id="memName" class="inp" type="text" placeholder="輸入暱稱"></div>
+      <div class="fld" style="width:110px"><label>家庭分組</label><input id="memGroup" class="inp" type="text" placeholder="如：A家、個人"></div>
+    </div>
+    <div class="fld">
+      <label>選擇純動物代表圖示（35 款純動物）</label>
+      <div id="animalGrid" class="animal-grid"></div>
+    </div>
+    <button class="pill-btn primary" style="width:100%;justify-content:center;padding:11px;margin-top:10px" onclick="saveMember()">儲存旅伴設定</button>
+  </div>
+</div>
+
+<script>
+/* ================= 1. FIREBASE CONFIG (YOUR TRIP-TAKO PROJECT) ================= */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDvXX-eFRY0mMbT-gsEfG2SJAYnwsgmGwI",
+  authDomain: "trip-tako.firebaseapp.com",
+  databaseURL: "https://trip-tako-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "trip-tako",
+  storageBucket: "trip-tako.firebasestorage.app",
+  messagingSenderId: "259493258052",
+  appId: "1:259493258052:web:475c5b0e37eb0ca46cad11",
+  measurementId: "G-6P55CK2BK0"
+};
+
+/* ================= 2. 35 PURE ANIMALS LIBRARY (NO HUMANS, NO INSECTS) ================= */
+const PURE_ANIMALS = [
+  {ico:"🐶",n:"小狗"},{ico:"🐱",n:"小貓"},{ico:"🐭",n:"小鼠"},{ico:"🐹",n:"倉鼠"},{ico:"🐰",n:"兔子"},
+  {ico:"🦊",n:"狐狸"},{ico:"🐻",n:"小熊"},{ico:"🐼",n:"熊貓"},{ico:"🐻‍❄️",n:"北極熊"},{ico:"🐨",n:"無尾熊"},
+  {ico:"🐯",n:"老虎"},{ico:"🦁",n:"獅子"},{ico:"🐮",n:"乳牛"},{ico:"🐷",n:"小豬"},{ico:"🐸",n:"青蛙"},
+  {ico:"🐵",n:"猴子"},{ico:"🐔",n:"小雞"},{ico:"🐧",n:"企鵝"},{ico:"🐦",n:"小鳥"},{ico:"🐤",n:"黃小鴨"},
+  {ico:"🦆",n:"綠頭鴨"},{ico:"🦅",n:"老鷹"},{ico:"🦉",n:"貓頭鷹"},{ico:"🐺",n:"灰狼"},{ico:"🐗",n:"野豬"},
+  {ico:"🐴",n:"小馬"},{ico:"🦌",n:"梅花鹿"},{ico:"🦙",n:"羊駝"},{ico:"🦒",n:"長頸鹿"},{ico:"🐘",n:"大象"},
+  {ico:"🦛",n:"河馬"},{ico:"🦏",n:"犀牛"},{ico:"🦭",n:"海豹"},{ico:"🐬",n:"海豚"},{ico:"🐳",n:"鯨魚"}
+];
+
+const THEMES = [
+  {name:"湛海藍",hex:"#2B6CB0",soft:"#EBF4FF"},
+  {name:"鼠尾草",hex:"#2F855A",soft:"#E6FFFA"},
+  {name:"暖陶橘",hex:"#C05621",soft:"#FFFAF0"},
+  {name:"莓果紫",hex:"#6B46C1",soft:"#FAF5FF"},
+  {name:"炭墨灰",hex:"#2D3748",soft:"#EDF2F7"},
+  {name:"櫻花粉",hex:"#B83280",soft:"#FFF5F7"}
+];
+
+/* ================= 3. COUNTRY DICTIONARY (ISO NUMERIC + ZH/EN SEARCH) ================= */
+const COUNTRIES = [
+  {id:"158",zh:"台灣",en:"Taiwan",lat:23.7,lon:121.0,pin:true},
+  {id:"392",zh:"日本",en:"Japan",lat:36.2,lon:138.2},
+  {id:"410",zh:"韓國",en:"South Korea",lat:36.5,lon:127.8},
+  {id:"344",zh:"香港",en:"Hong Kong",lat:22.3,lon:114.2,pin:true},
+  {id:"446",zh:"澳門",en:"Macau",lat:22.2,lon:113.5,pin:true},
+  {id:"702",zh:"新加坡",en:"Singapore",lat:1.35,lon:103.8,pin:true},
+  {id:"764",zh:"泰國",en:"Thailand",lat:15.8,lon:100.9},
+  {id:"704",zh:"越南",en:"Vietnam",lat:14.0,lon:108.2},
+  {id:"458",zh:"馬來西亞",en:"Malaysia",lat:4.2,lon:101.9},
+  {id:"360",zh:"印尼",en:"Indonesia",lat:-2.5,lon:118.0},
+  {id:"608",zh:"菲律賓",en:"Philippines",lat:12.8,lon:121.7},
+  {id:"156",zh:"中國",en:"China",lat:35.8,lon:104.1},
+  {id:"356",zh:"印度",en:"India",lat:20.5,lon:78.9},
+  {id:"462",zh:"馬爾地夫",en:"Maldives",lat:3.2,lon:73.2,pin:true},
+  {id:"585",zh:"帛琉",en:"Palau",lat:7.5,lon:134.5,pin:true},
+  {id:"316",zh:"關島",en:"Guam",lat:13.4,lon:144.8,pin:true},
+  {id:"036",zh:"澳洲",en:"Australia",lat:-25.2,lon:133.7},
+  {id:"554",zh:"紐西蘭",en:"New Zealand",lat:-40.9,lon:174.8},
+  {id:"840",zh:"美國",en:"United States",lat:37.0,lon:-95.7},
+  {id:"124",zh:"加拿大",en:"Canada",lat:56.1,lon:-106.3},
+  {id:"826",zh:"英國",en:"United Kingdom",lat:55.3,lon:-3.4},
+  {id:"250",zh:"法國",en:"France",lat:46.2,lon:2.2},
+  {id:"276",zh:"德國",en:"Germany",lat:51.1,lon:10.4},
+  {id:"380",zh:"義大利",en:"Italy",lat:41.8,lon:12.5},
+  {id:"756",zh:"瑞士",en:"Switzerland",lat:46.8,lon:8.2},
+  {id:"724",zh:"西班牙",en:"Spain",lat:40.4,lon:-3.7},
+  {id:"620",zh:"葡萄牙",en:"Portugal",lat:39.3,lon:-8.2},
+  {id:"528",zh:"荷蘭",en:"Netherlands",lat:52.1,lon:5.2},
+  {id:"056",zh:"比利時",en:"Belgium",lat:50.5,lon:4.4},
+  {id:"040",zh:"奧地利",en:"Austria",lat:47.5,lon:14.5},
+  {id:"203",zh:"捷克",en:"Czechia",lat:49.8,lon:15.4},
+  {id:"348",zh:"匈牙利",en:"Hungary",lat:47.1,lon:19.5},
+  {id:"300",zh:"希臘",en:"Greece",lat:39.0,lon:21.8},
+  {id:"352",zh:"冰島",en:"Iceland",lat:64.9,lon:-19.0,pin:true},
+  {id:"578",zh:"挪威",en:"Norway",lat:60.4,lon:8.4},
+  {id:"752",zh:"瑞典",en:"Sweden",lat:60.1,lon:18.6},
+  {id:"246",zh:"芬蘭",en:"Finland",lat:61.9,lon:25.7},
+  {id:"208",zh:"丹麥",en:"Denmark",lat:56.2,lon:9.5},
+  {id:"792",zh:"土耳其",en:"Turkey",lat:38.9,lon:35.2},
+  {id:"784",zh:"阿聯酋",en:"UAE",lat:23.4,lon:53.8},
+  {id:"818",zh:"埃及",en:"Egypt",lat:26.8,lon:30.8},
+  {id:"504",zh:"摩洛哥",en:"Morocco",lat:31.7,lon:-7.0},
+  {id:"710",zh:"南非",en:"South Africa",lat:-30.5,lon:22.9},
+  {id:"076",zh:"巴西",en:"Brazil",lat:-14.2,lon:-51.9},
+  {id:"604",zh:"秘魯",en:"Peru",lat:-9.1,lon:-75.0},
+  {id:"032",zh:"阿根廷",en:"Argentina",lat:-38.4,lon:-63.6},
+  {id:"484",zh:"墨西哥",en:"Mexico",lat:23.6,lon:-102.5}
+];
+
+/* ================= 4. STATE & STORAGE ================= */
+function genCode(len=6){
+  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s="";
+  for(let i=0;i<len;i++) s+=chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+
+const DEFAULT_TRIP_CODE = genCode(6);
+let appState = {
+  myMemberId: "m1",
+  theme: "#2B6CB0",
+  themeSoft: "#EBF4FF",
+  litCountries: ["158","392"],
+  wishCountries: ["756","352"],
+  activeTripCode: DEFAULT_TRIP_CODE,
+  trips: {}
+};
+
+function makeDefaultTrip(code, title="京都大阪五日手札"){
+  return {
+    code,
+    title,
+    updatedAt: Date.now(),
+    updatedBy: "m1",
+    currency: { code: "JPY", rate: 0.215 },
+    albumPin: "0000",
+    members: [
+      { id: "m1", name: "我（團長）", animal: "🐶", group: "A家" },
+      { id: "m2", name: "旅伴小貓", animal: "🐱", group: "A家" }
+    ],
+    bookings: [
+      { id: "b1", type: "✈️ 航班", title: "去程班機 JX820", code: "TAKO88", note: "08:30 桃園第一航廈出發" }
+    ],
+    days: [
+      {
+        id: "d1", label: "Day 1",
+        spots: [
+          { id: "s1", time: "13:30", cat: "住宿", name: "京都車站格蘭比亞飯店", addr: "京都府京都市下京區烏丸通塩小路下ル", lat: 34.9858, lon: 135.7588, cost: 0, note: "先寄放行李" },
+          { id: "s2", time: "15:00", cat: "景點", name: "清水寺", addr: "京都府京都市東山區清水1丁目294", lat: 34.9949, lon: 135.7850, cost: 500, note: "順遊二年坂、三年坂" },
+          { id: "s3", time: "18:30", cat: "美食", name: "祇園晚餐散步", addr: "京都府京都市東山區祇園町南側", lat: 35.0037, lon: 135.7778, cost: 3500, note: "" }
+        ]
+      },
+      { id: "d2", label: "Day 2", spots: [] },
+      { id: "d3", label: "Day 3", spots: [] }
+    ],
+    expenses: [
+      { id: "e1", title: "機場 HARUKA 車票", curr: "LOCAL", amt: 4400, payer: "m1", splits: ["m1","m2"] }
+    ],
+    wishlist: [
+      { id: "w1", name: "嵐山渡月橋 & 竹林小徑", addr: "京都市右京區嵯峨天龍寺芒ノ馬場町", note: "早上人比較少好拍照", votes: ["m1"] }
+    ],
+    album: [],
+    notes: [
+      { id: "n1", author: "m1", text: "記得帶行動電源和日本網卡！", time: "剛剛" }
+    ],
+    checklist: [
+      { id: "c1", text: "護照（效期六個月以上）", done: true },
+      { id: "c2", text: "日幣現金與海外回饋信用卡", done: false },
+      { id: "c3", text: "Visit Japan Web 入境 QR Code", done: false }
+    ]
+  };
+}
+
+function loadLocalState(){
+  try{
+    const raw = localStorage.getItem("TRIP_TAKO_V3");
+    if(raw){
+      const parsed = JSON.parse(raw);
+      appState = Object.assign(appState, parsed);
+    }
+  }catch(e){}
+  if(!appState.trips || Object.keys(appState.trips).length === 0){
+    appState.trips[DEFAULT_TRIP_CODE] = makeDefaultTrip(DEFAULT_TRIP_CODE);
+    appState.activeTripCode = DEFAULT_TRIP_CODE;
+  }
+  if(!appState.trips[appState.activeTripCode]){
+    appState.activeTripCode = Object.keys(appState.trips)[0];
+  }
+}
+
+function saveLocalState(){
+  try{
+    localStorage.setItem("TRIP_TAKO_V3", JSON.stringify(appState));
+  }catch(e){}
+}
+
+function curTrip(){
+  return appState.trips[appState.activeTripCode];
+}
+
+/* ================= 5. FIREBASE REALTIME SYNC ENGINE ================= */
+let fbDb = null;
+let boundRef = null;
+let isApplyingRemote = false;
+
+function setSyncUI(status, text){
+  const dot = document.getElementById("syncDot");
+  const tx = document.getElementById("syncStatusTx");
+  if(!dot || !tx) return;
+  dot.className = "sync-dot" + (status ? " " + status : "");
+  tx.textContent = text;
+}
+
+function initFirebase(){
+  try{
+    if(!firebase.apps.length){
+      firebase.initializeApp(FIREBASE_CONFIG);
+    }
+    fbDb = firebase.database();
+    fbDb.ref(".info/connected").on("value", snap => {
+      if(snap.val() === true){
+        setSyncUI("live", "雲端即時同步中");
+      }else{
+        setSyncUI("", "本機離線待命");
+      }
+    });
+  }catch(e){
+    setSyncUI("", "本機模式");
+  }
+}
+
+function bindTripSync(code){
+  if(!fbDb || !code) return;
+  if(boundRef){
+    boundRef.off();
+    boundRef = null;
+  }
+  boundRef = fbDb.ref("trips/" + code);
+  boundRef.on("value", snap => {
+    const remote = snap.val();
+    if(!remote) return;
+    const local = appState.trips[code];
+    if(!local || (remote.updatedAt && remote.updatedAt > (local.updatedAt || 0))){
+      isApplyingRemote = true;
+      // Ensure arrays exist in Firebase object
+      remote.members = remote.members || [];
+      remote.bookings = remote.bookings || [];
+      remote.days = (remote.days || []).map(d => ({ ...d, spots: d.spots || [] }));
+      remote.expenses = (remote.expenses || []).map(x => ({ ...x, splits: x.splits || [] }));
+      remote.wishlist = (remote.wishlist || []).map(w => ({ ...w, votes: w.votes || [] }));
+      remote.album = remote.album || [];
+      remote.notes = remote.notes || [];
+      remote.checklist = remote.checklist || [];
+      appState.trips[code] = remote;
+      saveLocalState();
+      renderAll();
+      isApplyingRemote = false;
+    }
+  });
+}
+
+function commitTripChange(pushToCloud = true){
+  const t = curTrip();
+  if(!t) return;
+  t.updatedAt = Date.now();
+  t.updatedBy = appState.myMemberId;
+  saveLocalState();
+  renderAll();
+  if(pushToCloud && fbDb && !isApplyingRemote){
+    setSyncUI("syncing", "同步寫入中...");
+    fbDb.ref("trips/" + t.code).set(JSON.parse(JSON.stringify(t)))
+      .then(() => setSyncUI("live", "雲端即時同步中"))
+      .catch(() => setSyncUI("", "同步暫存本機"));
+  }
+}
+
+function forceCloudPush(){
+  commitTripChange(true);
+  showToast("已將最新行程上傳至雲端！");
+}
+
+function forceCloudPull(){
+  const code = appState.activeTripCode;
+  if(!fbDb) return showToast("尚未連線雲端");
+  fbDb.ref("trips/" + code).once("value").then(snap => {
+    const remote = snap.val();
+    if(remote){
+      remote.members = remote.members || [];
+      remote.bookings = remote.bookings || [];
+      remote.days = (remote.days || []).map(d => ({ ...d, spots: d.spots || [] }));
+      remote.expenses = (remote.expenses || []).map(x => ({ ...x, splits: x.splits || [] }));
+      remote.wishlist = (remote.wishlist || []).map(w => ({ ...w, votes: w.votes || [] }));
+      remote.album = remote.album || [];
+      remote.notes = remote.notes || [];
+      remote.checklist = remote.checklist || [];
+      appState.trips[code] = remote;
+      saveLocalState();
+      renderAll();
+      showToast("已從雲端更新最新資料！");
+    }else{
+      showToast("雲端尚無此代碼資料，已為你建立");
+      commitTripChange(true);
+    }
+  });
+}
+
+/* ================= 6. WORLD FOOTPRINT MAP & IME COUNTRY SEARCH ================= */
+let worldTopo = null;
+let mapZoomBehavior = null;
+let mapSvgSel = null;
+let selectedCountryId = null;
+
+async function initWorldMap(){
+  const box = document.getElementById("worldMapBox");
+  const w = box.clientWidth || 420;
+  const h = box.clientHeight || 260;
+
+  const svg = d3.select(box).insert("svg", ":first-child")
+    .attr("viewBox", `0 0 ${w} ${h}`);
+  mapSvgSel = svg;
+  const g = svg.append("g");
+
+  const proj = d3.geoNaturalEarth1()
+    .scale(w / 5.6)
+    .translate([w / 2, h / 1.92]);
+  const path = d3.geoPath().projection(proj);
+
+  // Graticule
+  g.append("path")
+    .datum(d3.geoGraticule10())
+    .attr("d", path)
+    .attr("fill", "none")
+    .attr("stroke", "rgba(120,130,145,0.16)")
+    .attr("stroke-width", 0.6);
+
+  mapZoomBehavior = d3.zoom()
+    .scaleExtent([1, 8])
+    .on("zoom", e => g.attr("transform", e.transform));
+  svg.call(mapZoomBehavior);
+
+  document.getElementById("zmIn").onclick = () => svg.transition().duration(250).call(mapZoomBehavior.scaleBy, 1.45);
+  document.getElementById("zmOut").onclick = () => svg.transition().duration(250).call(mapZoomBehavior.scaleBy, 0.7);
+  document.getElementById("zmRst").onclick = () => svg.transition().duration(250).call(mapZoomBehavior.transform, d3.zoomIdentity);
+
+  try{
+    let res = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json");
+    if(!res.ok) res = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+    worldTopo = await res.json();
+    const features = topojson.feature(worldTopo, worldTopo.objects.countries).features;
+
+    g.selectAll("path.country")
+      .data(features)
+      .enter().append("path")
+      .attr("class", "country")
+      .attr("d", path)
+      .attr("stroke", "#FFFFFF")
+      .attr("stroke-width", 0.5)
+      .style("cursor", "pointer")
+      .on("click", (ev, d) => {
+        const cid = String(d.id).padStart(3, "0");
+        handleCountryTap(cid, d.properties?.name || "");
+      });
+
+    // Small regions clickable pins
+    const pinCountries = COUNTRIES.filter(c => c.pin);
+    g.selectAll("circle.pin-c")
+      .data(pinCountries)
+      .enter().append("circle")
+      .attr("class", "pin-c")
+      .attr("cx", d => proj([d.lon, d.lat])[0])
+      .attr("cy", d => proj([d.lon, d.lat])[1])
+      .attr("r", 4.2)
+      .attr("stroke", "#FFFFFF")
+      .attr("stroke-width", 1.2)
+      .style("cursor", "pointer")
+      .on("click", (ev, d) => {
+        ev.stopPropagation();
+        handleCountryTap(d.id, d.zh);
+      });
+
+    paintWorldMap();
+  }catch(e){
+    document.getElementById("mapHud").textContent = "地圖載入中，可使用下方搜尋標記國家";
+  }
+}
+
+function paintWorldMap(){
+  if(!mapSvgSel) return;
+  const theme = appState.theme;
+  mapSvgSel.selectAll("path.country").attr("fill", d => {
+    const cid = String(d.id).padStart(3, "0");
+    if(appState.litCountries.includes(cid)) return theme;
+    if(appState.wishCountries.includes(cid)) return "#ED8936";
+    return "#DCE3EC";
+  });
+  mapSvgSel.selectAll("circle.pin-c").attr("fill", d => {
+    if(appState.litCountries.includes(d.id)) return theme;
+    if(appState.wishCountries.includes(d.id)) return "#ED8936";
+    return "#A0AEC0";
+  });
+}
+
+function getCountryLabel(cid, fallback=""){
+  const found = COUNTRIES.find(c => c.id === cid);
+  return found ? `${found.zh} (${found.en})` : (fallback || `地區 #${cid}`);
+}
+
+function handleCountryTap(cid, fallback=""){
+  selectedCountryId = cid;
+  const label = getCountryLabel(cid, fallback);
+  const hud = document.getElementById("mapHud");
+  let status = "未標記";
+  if(appState.litCountries.includes(cid)) status = "已點亮";
+  else if(appState.wishCountries.includes(cid)) status = "待出發";
+  hud.innerHTML = `<span>${label}</span> · <b style="color:var(--theme)">${status}</b>`;
+  renderCountrySearchResults(document.getElementById("countrySearchInp").value, cid);
+}
+
+function setCountryStatus(cid, mode){
+  appState.litCountries = appState.litCountries.filter(x => x !== cid);
+  appState.wishCountries = appState.wishCountries.filter(x => x !== cid);
+  if(mode === "lit") appState.litCountries.push(cid);
+  if(mode === "wish") appState.wishCountries.push(cid);
+  saveLocalState();
+  paintWorldMap();
+  renderHomeStats();
+  handleCountryTap(cid);
+  showToast("已更新國家足跡標記");
+}
+
+/* IME Composition Safe Country Search */
+let isComposingCountry = false;
+function setupCountrySearch(){
+  const inp = document.getElementById("countrySearchInp");
+  inp.addEventListener("compositionstart", () => { isComposingCountry = true; });
+  inp.addEventListener("compositionend", () => {
+    isComposingCountry = false;
+    renderCountrySearchResults(inp.value);
+  });
+  inp.addEventListener("input", () => {
+    if(isComposingCountry) return;
+    renderCountrySearchResults(inp.value);
+  });
+}
+
+function renderCountrySearchResults(q, focusCid=null){
+  const box = document.getElementById("countrySearchRes");
+  const kw = (q || "").trim().toLowerCase();
+  let matches = [];
+  if(focusCid){
+    const c = COUNTRIES.find(x => x.id === focusCid);
+    if(c) matches = [c];
+  }
+  if(kw){
+    const list = COUNTRIES.filter(c => c.zh.includes(kw) || c.en.toLowerCase().includes(kw));
+    list.forEach(item => { if(!matches.some(m => m.id === item.id)) matches.push(item); });
+  }
+  if(!matches.length){
+    box.innerHTML = "";
+    return;
+  }
+  box.innerHTML = matches.slice(0, 6).map(c => {
+    const isLit = appState.litCountries.includes(c.id);
+    const isWish = appState.wishCountries.includes(c.id);
+    return `<div style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:var(--bg);border:1px solid var(--bd);border-radius:12px;font-size:12px">
+      <b>${c.zh} <span class="sub-tx">${c.en}</span></b>
+      <div class="row">
+        <button class="mini-btn ${isLit?'accent':''}" onclick="setCountryStatus('${c.id}','lit')">已去過</button>
+        <button class="mini-btn" style="${isWish?'background:#FFFAF0;color:#C05621;border-color:#FBD38D':''}" onclick="setCountryStatus('${c.id}','wish')">待出發</button>
+        ${(isLit||isWish)?`<button class="mini-btn" onclick="setCountryStatus('${c.id}','none')">清除</button>`:""}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+/* ================= 7. ADDRESS GEOCODING & OSRM ROUTING ================= */
+let activeDayIdx = 0;
+let dayMapInstance = null;
+let routeMapVisible = false;
+let pendingSpotCoord = null;
+let addrTimer = null;
+
+function normalizeAddress(raw){
+  if(!raw) return "";
+  return raw
+    .replace(/(\d+|[一二三四五六七八九十]+)\s*(樓|F|f|層)/g, "")
+    .replace(/[BＢ]\d+/g, "")
+    .replace(/(之\d+|\d+室|\d+號之\d+)/g, "")
+    .trim();
+}
+
+function debouncedAddrSearch(val){
+  clearTimeout(addrTimer);
+  addrTimer = setTimeout(() => {
+    if(val.trim().length >= 2) searchAddressNow(true);
+  }, 550);
+}
+
+async function searchAddressNow(isAuto=false){
+  const raw = document.getElementById("spAddr").value.trim();
+  const q = normalizeAddress(raw) || document.getElementById("spName").value.trim();
+  const listEl = document.getElementById("addrAcList");
+  if(!q){
+    if(!isAuto) showToast("請先輸入地點名稱或地址");
+    return;
+  }
+  try{
+    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const feats = data.features || [];
+    if(!feats.length){
+      if(!isAuto) showToast("找不到精準座標，請嘗試加上城市名稱");
+      listEl.classList.add("hidden");
+      return;
+    }
+    listEl.innerHTML = feats.map((f, idx) => {
+      const p = f.properties || {};
+      const label = [p.name, p.city || p.state, p.country].filter(Boolean).join(" · ");
+      const [lon, lat] = f.geometry.coordinates;
+      return `<div class="ac-item" onclick="selectAcCoord(${lat},${lon},'${label.replace(/'/g,"")}')">📍 ${label}</div>`;
+    }).join("");
+    listEl.classList.remove("hidden");
+    // Auto lock first match quietly if user hasn't picked
+    const [lon0, lat0] = feats[0].geometry.coordinates;
+    pendingSpotCoord = { lat: lat0, lon: lon0 };
+    document.getElementById("spCoordTx").textContent = `已偵測座標：${lat0.toFixed(4)}, ${lon0.toFixed(4)}`;
+  }catch(e){
+    if(!isAuto) showToast("定位服務暫時忙碌");
+  }
+}
+
+function selectAcCoord(lat, lon, label){
+  pendingSpotCoord = { lat, lon };
+  if(!document.getElementById("spAddr").value.trim()) document.getElementById("spAddr").value = label;
+  document.getElementById("spCoordTx").textContent = `✅ 已鎖定精準座標：${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+  document.getElementById("addrAcList").classList.add("hidden");
+}
+
+function haversineKm(lat1, lon1, lat2, lon2){
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function toggleRouteMap(){
+  routeMapVisible = !routeMapVisible;
+  const box = document.getElementById("routeMapContainer");
+  box.classList.toggle("hidden", !routeMapVisible);
+  if(routeMapVisible) renderDayRouteMap();
+}
+
+async function renderDayRouteMap(){
+  if(!routeMapVisible) return;
+  const t = curTrip();
+  const day = t.days[activeDayIdx] || { spots: [] };
+  const pts = day.spots.filter(s => typeof s.lat === "number" && typeof s.lon === "number");
+  const el = document.getElementById("dayRouteMap");
+
+  if(dayMapInstance){
+    dayMapInstance.remove();
+    dayMapInstance = null;
+  }
+  const center = pts.length ? [pts[0].lat, pts[0].lon] : [35.0116, 135.7681];
+  dayMapInstance = L.map(el).setView(center, pts.length ? 13 : 11);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap"
+  }).addTo(dayMapInstance);
+
+  if(!pts.length) return;
+
+  const latLngs = [];
+  pts.forEach((s, i) => {
+    const ll = [s.lat, s.lon];
+    latLngs.push(ll);
+    const icon = L.divIcon({
+      className: "",
+      html: `<div style="width:26px;height:26px;border-radius:50%;background:${appState.theme};color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)">${i+1}</div>`,
+      iconSize: [26, 26],
+      iconAnchor: [13, 13]
+    });
+    const gUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.addr || s.name)}`;
+    L.marker(ll, { icon }).addTo(dayMapInstance)
+      .bindPopup(`<b>${i+1}. ${s.name}</b><br><small>${s.time} · ${s.addr||""}</small><br><a href="${gUrl}" target="_blank">開啟 Google Maps</a>`);
+  });
+
+  if(pts.length >= 2){
+    try{
+      const coordStr = pts.map(p => `${p.lon},${p.lat}`).join(";");
+      const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`);
+      const data = await res.json();
+      if(data.routes && data.routes[0]){
+        const line = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+        L.polyline(line, { color: appState.theme, weight: 4, opacity: 0.85 }).addTo(dayMapInstance);
+      }else{
+        L.polyline(latLngs, { color: appState.theme, weight: 3, dashArray: "6,6" }).addTo(dayMapInstance);
+      }
+    }catch(e){
+      L.polyline(latLngs, { color: appState.theme, weight: 3, dashArray: "6,6" }).addTo(dayMapInstance);
+    }
+  }
+  dayMapInstance.fitBounds(L.latLngBounds(latLngs), { padding: [30, 30] });
+}
+
+/* ================= 8. RENDERING FUNCTIONS ================= */
+function applyTheme(hex, soft){
+  appState.theme = hex;
+  appState.themeSoft = soft;
+  document.documentElement.style.setProperty("--theme", hex);
+  document.documentElement.style.setProperty("--theme-soft", soft);
+  paintWorldMap();
+}
+
+function renderAll(){
+  const t = curTrip();
+  if(!t) return;
+  const me = t.members.find(m => m.id === appState.myMemberId) || t.members[0] || { name: "旅伴", animal: "🐙" };
+  document.getElementById("hdrAvatar").textContent = me.animal;
+  document.getElementById("hdrTripTitle").textContent = t.title;
+  document.getElementById("hdrCodeBadge").textContent = `#${t.code}`;
+  document.getElementById("userBadgeTx").textContent = `${me.animal} ${me.name}`;
+
+  renderHomeStats();
+  renderTripsAndDays();
+  renderBookings();
+  renderTimeline();
+  renderExpenses();
+  renderWishlist();
+  renderNotes();
+  renderChecklist();
+  renderSettings();
+}
+
+function renderHomeStats(){
+  const t = curTrip();
+  const totalSpots = t.days.reduce((sum, d) => sum + (d.spots ? d.spots.length : 0), 0);
+  document.getElementById("stLit").textContent = appState.litCountries.length;
+  document.getElementById("stWish").textContent = appState.wishCountries.length;
+  document.getElementById("stTrips").textContent = Object.keys(appState.trips).length;
+  document.getElementById("stSpots").textContent = totalSpots;
+  document.getElementById("legLit").textContent = appState.litCountries.length;
+  document.getElementById("legWish").textContent = appState.wishCountries.length;
+
+  document.getElementById("litList").innerHTML = appState.litCountries.length
+    ? appState.litCountries.map(id => {
+        const c = COUNTRIES.find(x => x.id === id);
+        return `<span class="chip lit" onclick="handleCountryTap('${id}')">📍 ${c ? c.zh : id}</span>`;
+      }).join("")
+    : `<span class="sub-tx">尚未點亮任何國家</span>`;
+
+  document.getElementById("wishCountryList").innerHTML = appState.wishCountries.length
+    ? appState.wishCountries.map(id => {
+        const c = COUNTRIES.find(x => x.id === id);
+        return `<span class="chip wish" onclick="handleCountryTap('${id}')">✈️ ${c ? c.zh : id}</span>`;
+      }).join("")
+    : `<span class="sub-tx">尚無待出發國家</span>`;
+}
+
+function renderTripsAndDays(){
+  const tripBar = document.getElementById("tripBar");
+  tripBar.innerHTML = Object.values(appState.trips).map(tr => `
+    <button class="trip-tab ${tr.code === appState.activeTripCode ? 'active' : ''}" onclick="switchActiveTrip('${tr.code}')">
+      📓 ${tr.title} <small style="opacity:.8">#${tr.code}</small>
+    </button>
+  `).join("") + `<button class="trip-tab" onclick="createNewTrip()">＋ 新行程</button>`;
+
+  const t = curTrip();
+  if(activeDayIdx >= t.days.length) activeDayIdx = 0;
+  const dayBar = document.getElementById("dayBar");
+  dayBar.innerHTML = t.days.map((d, idx) => `
+    <button class="day-pill ${idx === activeDayIdx ? 'active' : ''}" onclick="selectDay(${idx})">${d.label}</button>
+  `).join("") + `<button class="day-pill" onclick="addDay()">＋ 加一天</button>`;
+}
+
+function renderBookings(){
+  const t = curTrip();
+  const box = document.getElementById("bookingList");
+  if(!t.bookings.length){
+    box.innerHTML = `<div class="sub-tx">尚無預訂憑證，可新增班機或飯店訂位代號</div>`;
+    return;
+  }
+  box.innerHTML = t.bookings.map(b => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--bg);border:1px solid var(--bd);border-radius:12px;margin-bottom:6px">
+      <div>
+        <div style="font-size:13px;font-weight:800">${b.type} · ${b.title}</div>
+        <div class="sub-tx">代號：<b style="color:var(--theme)">${b.code || "無"}</b> ${b.note ? "· " + b.note : ""}</div>
+      </div>
+      <div class="row">
+        ${b.code ? `<button class="mini-btn" onclick="copyText('${b.code}')">複製</button>` : ""}
+        <button class="mini-btn" onclick="deleteBooking('${b.id}')">✕</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderTimeline(){
+  const t = curTrip();
+  const day = t.days[activeDayIdx] || { spots: [] };
+  const box = document.getElementById("timelineList");
+  if(!day.spots.length){
+    box.innerHTML = `<div class="sub-tx" style="text-align:center;padding:18px 0">這一天還沒有安排景點，點擊右上角「＋ 新增景點」開始規劃</div>`;
+    if(routeMapVisible) renderDayRouteMap();
+    return;
+  }
+  day.spots.sort((a,b) => (a.time||"").localeCompare(b.time||""));
+  let html = "";
+  day.spots.forEach((s, i) => {
+    const destQuery = encodeURIComponent(s.addr || s.name);
+    const prev = i > 0 ? day.spots[i-1] : null;
+    const gMapUrl = prev
+      ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(prev.addr||prev.name)}&destination=${destQuery}`
+      : `https://www.google.com/maps/search/?api=1&query=${destQuery}`;
+
+    if(prev && typeof prev.lat === "number" && typeof s.lat === "number"){
+      const km = haversineKm(prev.lat, prev.lon, s.lat, s.lon);
+      const distTx = km < 1 ? `${Math.round(km*1000)} 公尺` : `${km.toFixed(1)} 公里`;
+      const mins = Math.max(3, Math.round(km * 2.5));
+      html += `<div class="leg-badge">🚗 距離上一站約 ${distTx}（車程約 ${mins} 分鐘）</div>`;
+    }
+
+    html += `<div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-card">
+        <div class="tl-top">
+          <div>
+            <div class="tl-time">${s.time || "彈性時間"} · ${s.cat}</div>
+            <div class="tl-name">${i+1}. ${s.name}</div>
+          </div>
+          <div class="row">
+            <button class="mini-btn" onclick="openSpotModal('${s.id}')">編輯</button>
+            <button class="mini-btn" onclick="deleteSpot('${s.id}')">✕</button>
+          </div>
+        </div>
+        ${s.addr ? `<div class="tl-addr">📍 ${s.addr}</div>` : ""}
+        ${s.note ? `<div class="sub-tx" style="margin-top:3px">📝 ${s.note}</div>` : ""}
+        <div class="tl-actions">
+          <a class="mini-btn accent" href="${gMapUrl}" target="_blank" style="text-decoration:none">🗺️ Google 路線</a>
+          ${s.cost > 0 ? `<button class="mini-btn" onclick="spotToExpense('${s.id}')">💰 ${t.currency.code} ${s.cost} 轉入分帳</button>` : ""}
+        </div>
+      </div>
+    </div>`;
+  });
+  box.innerHTML = html;
+  if(routeMapVisible) renderDayRouteMap();
+}
+
+function renderExpenses(){
+  const t = curTrip();
+  const rate = Number(t.currency.rate) || 1;
+  const cCode = t.currency.code || "JPY";
+  document.getElementById("expOrigLbl").textContent = `${cCode} 總支出`;
+
+  let totalOrig = 0;
+  let totalTwd = 0;
+  const paidBy = {};
+  const owedBy = {};
+  t.members.forEach(m => { paidBy[m.id] = 0; owedBy[m.id] = 0; });
+
+  t.expenses.forEach(e => {
+    const amt = Number(e.amt) || 0;
+    const twd = e.curr === "TWD" ? amt : amt * rate;
+    if(e.curr !== "TWD") totalOrig += amt;
+    totalTwd += twd;
+    if(paidBy[e.payer] !== undefined) paidBy[e.payer] += twd;
+    const sp = (e.splits && e.splits.length) ? e.splits : t.members.map(m => m.id);
+    const share = twd / sp.length;
+    sp.forEach(mid => { if(owedBy[mid] !== undefined) owedBy[mid] += share; });
+  });
+
+  document.getElementById("expTotalOrig").textContent = `${cCode} ${Math.round(totalOrig).toLocaleString()}`;
+  document.getElementById("expTotalHome").textContent = `NT$ ${Math.round(totalTwd).toLocaleString()}`;
+
+  // Settlement calculation
+  const debtors = [], creditors = [];
+  t.members.forEach(m => {
+    const net = (paidBy[m.id] || 0) - (owedBy[m.id] || 0);
+    if(net < -1) debtors.push({ m, amt: -net });
+    else if(net > 1) creditors.push({ m, amt: net });
+  });
+  const transfers = [];
+  let i = 0, j = 0;
+  while(i < debtors.length && j < creditors.length){
+    const pay = Math.min(debtors[i].amt, creditors[j].amt);
+    transfers.push(`${debtors[i].m.animal} <b>${debtors[i].m.name}</b> ➔ ${creditors[j].m.animal} <b>${creditors[j].m.name}</b>：<b>NT$ ${Math.round(pay).toLocaleString()}</b>`);
+    debtors[i].amt -= pay;
+    creditors[j].amt -= pay;
+    if(debtors[i].amt < 1) i++;
+    if(creditors[j].amt < 1) j++;
+  }
+  document.getElementById("settlementBox").innerHTML = transfers.length
+    ? `<div style="font-weight:800;margin-bottom:4px;color:var(--theme)">⚖️ 智慧結算建議（台幣）：</div>` + transfers.join("<br>")
+    : `<div style="font-weight:700;color:var(--ok)">✨ 目前所有旅伴帳目已平衡！</div>`;
+
+  const listEl = document.getElementById("expenseList");
+  listEl.innerHTML = t.expenses.length ? t.expenses.map(e => {
+    const payer = t.members.find(m => m.id === e.payer) || { animal: "🐾", name: "旅伴" };
+    const disp = e.curr === "TWD" ? `NT$ ${Number(e.amt).toLocaleString()}` : `${cCode} ${Number(e.amt).toLocaleString()} (≈ NT$${Math.round(e.amt*rate).toLocaleString()})`;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--bg);border:1px solid var(--bd);border-radius:12px;margin-bottom:6px">
+      <div>
+        <div style="font-size:13px;font-weight:800">${e.title}</div>
+        <div class="sub-tx">${payer.animal} ${payer.name} 先付 · <b>${disp}</b></div>
+      </div>
+      <button class="mini-btn" onclick="deleteExpense('${e.id}')">✕</button>
+    </div>`;
+  }).join("") : `<div class="sub-tx">尚無記帳紀錄</div>`;
+}
+
+function renderWishlist(){
+  const t = curTrip();
+  const box = document.getElementById("wishlistBox");
+  if(!t.wishlist.length){
+    box.innerHTML = `<div class="sub-tx">許願池還是空的，點擊右上角提議想去的地方！</div>`;
+    return;
+  }
+  box.innerHTML = t.wishlist.map(w => {
+    const voted = (w.votes || []).includes(appState.myMemberId);
+    return `<div style="padding:10px;background:var(--bg);border:1px solid var(--bd);border-radius:12px;margin-bottom:8px">
+      <div class="tl-top">
+        <div>
+          <div style="font-size:14px;font-weight:800">${w.name}</div>
+          ${w.addr ? `<div class="sub-tx">📍 ${w.addr}</div>` : ""}
+          ${w.note ? `<div class="sub-tx">💬 ${w.note}</div>` : ""}
+        </div>
+        <button class="mini-btn" onclick="deleteWish('${w.id}')">✕</button>
+      </div>
+      <div class="tl-actions">
+        <button class="mini-btn ${voted?'accent':''}" onclick="toggleWishVote('${w.id}')">❤️ 想去 (${(w.votes||[]).length})</button>
+        <button class="mini-btn accent" onclick="promoteWishToDay('${w.id}')">📅 排入 ${t.days[activeDayIdx]?.label || 'Day 1'}</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderAlbum(){
+  const t = curTrip();
+  const grid = document.getElementById("albumGrid");
+  grid.innerHTML = t.album.length ? t.album.map(a => `
+    <div style="position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--bd);background:var(--bg)">
+      <img src="${a.data}" style="width:100%;height:120px;object-fit:cover;display:block">
+      <div style="padding:4px 8px;font-size:11px;display:flex;justify-content:space-between;align-items:center">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.name || "憑證"}</span>
+        <button class="mini-btn" onclick="deleteAlbum('${a.id}')">✕</button>
+      </div>
+    </div>
+  `).join("") : `<div class="sub-tx" style="grid-column:1/-1">尚未上傳任何憑證圖片</div>`;
+}
+
+function renderNotes(){
+  const t = curTrip();
+  const box = document.getElementById("noteList");
+  box.innerHTML = t.notes.length ? t.notes.map(n => {
+    const m = t.members.find(x => x.id === n.author) || { animal: "🐾", name: "旅伴" };
+    return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:8px 10px;background:var(--bg);border-radius:12px;margin-bottom:6px;font-size:13px">
+      <div><b>${m.animal} ${m.name}：</b>${n.text}</div>
+      <button class="mini-btn" onclick="deleteNote('${n.id}')">✕</button>
+    </div>`;
+  }).join("") : `<div class="sub-tx">尚無留言筆記</div>`;
+}
+
+function renderChecklist(){
+  const t = curTrip();
+  const doneCount = t.checklist.filter(c => c.done).length;
+  document.getElementById("checkProgress").textContent = `${doneCount}/${t.checklist.length}`;
+  document.getElementById("checkList").innerHTML = t.checklist.map(c => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--bg);border:1px solid var(--bd);border-radius:12px;margin-bottom:6px">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;text-decoration:${c.done?'line-through':'none'};color:${c.done?'var(--mt)':'var(--tx)'}">
+        <input type="checkbox" ${c.done?'checked':''} onchange="toggleCheck('${c.id}')">
+        <span>${c.text}</span>
+      </label>
+      <button class="mini-btn" onclick="deleteCheck('${c.id}')">✕</button>
+    </div>
+  `).join("");
+}
+
+function renderSettings(){
+  const t = curTrip();
+  document.getElementById("setInviteCode").value = t.code;
+  document.getElementById("setCurrCode").value = t.currency.code;
+  document.getElementById("setCurrRate").value = t.currency.rate;
+
+  document.getElementById("memberList").innerHTML = t.members.map(m => {
+    const isMe = m.id === appState.myMemberId;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--bg);border:1px solid ${isMe?'var(--theme)':'var(--bd)'};border-radius:12px;margin-bottom:6px">
+      <div class="row">
+        <span style="font-size:24px">${m.animal}</span>
+        <div>
+          <div style="font-size:13px;font-weight:800">${m.name} ${isMe?'<span style="color:var(--theme);font-size:11px">(目前身分)</span>':''}</div>
+          <div class="sub-tx">分組：${m.group || "個人"}</div>
+        </div>
+      </div>
+      <div class="row">
+        ${!isMe ? `<button class="mini-btn accent" onclick="switchMyIdentity('${m.id}')">切換為我</button>` : ""}
+        <button class="mini-btn" onclick="openMemberModal('${m.id}')">換動物</button>
+        ${t.members.length > 1 ? `<button class="mini-btn" onclick="deleteMember('${m.id}')">✕</button>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+
+  document.getElementById("themeSwatches").innerHTML = THEMES.map(th => `
+    <button class="mini-btn" style="border-color:${appState.theme===th.hex?th.hex:'var(--bd)'};background:${th.soft};color:${th.hex}" onclick="selectTheme('${th.hex}','${th.soft}')">
+      ● ${th.name}
+    </button>
+  `).join("");
+}
+
+/* ================= 9. USER INTERACTIONS & CRUD ================= */
+function switchTab(name, btn){
+  ["home","itin","affairs","settings"].forEach(k => {
+    document.getElementById("tab-" + k).classList.toggle("hidden", k !== name);
+  });
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  if(name === "itin" && routeMapVisible) setTimeout(renderDayRouteMap, 80);
+}
+
+function switchAffairSub(sub, btn){
+  ["split","wish","album","check"].forEach(k => {
+    document.getElementById("aff-" + k).classList.toggle("hidden", k !== sub);
+  });
+  document.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+
+function openModal(id){ document.getElementById(id).classList.add("open"); }
+function closeModal(id){ document.getElementById(id).classList.remove("open"); }
+
+function openJoinModal(){
+  document.getElementById("joinCodeInp").value = "";
+  openModal("joinModal");
+}
+
+function confirmJoinTrip(){
+  let raw = document.getElementById("joinCodeInp").value.trim().toUpperCase();
+  raw = raw.replace(/^TAKO1_/, "").replace(/[^A-Z0-9]/g, "");
+  if(raw.length < 4) return showToast("請輸入有效的 6 碼邀請碼");
+  closeModal("joinModal");
+  joinTripByCode(raw);
+}
+
+function joinTripByCode(code){
+  if(!appState.trips[code]){
+    appState.trips[code] = makeDefaultTrip(code, `同步旅程 #${code}`);
+  }
+  appState.activeTripCode = code;
+  saveLocalState();
+  bindTripSync(code);
+  forceCloudPull();
+  renderAll();
+  showToast(`已切換至邀請碼 ${code}`);
+}
+
+function shareTripLink(){
+  const t = curTrip();
+  const baseUrl = window.location.href.split("#")[0];
+  const shareUrl = `${baseUrl}#sync=${t.code}`;
+  const msg = `【Trip Tako 旅途同步邀請】\n行程：${t.title}\n6 碼邀請碼：${t.code}\n點擊連結直接加入同步：${shareUrl}`;
+  copyText(msg);
+  showToast(`已複製邀請碼 ${t.code} 與同步連結！`);
+}
+
+function copyInviteCode(){
+  copyText(curTrip().code);
+  showToast("已複製 6 碼邀請碼！");
+}
+
+function switchActiveTrip(code){
+  appState.activeTripCode = code;
+  saveLocalState();
+  bindTripSync(code);
+  renderAll();
+}
+
+function createNewTrip(){
+  const name = prompt("請輸入新旅程名稱：", "東京自由行");
+  if(!name) return;
+  const code = genCode(6);
+  appState.trips[code] = makeDefaultTrip(code, name.trim());
+  appState.activeTripCode = code;
+  bindTripSync(code);
+  commitTripChange(true);
+  showToast(`已建立新行程（邀請碼：${code}）`);
+}
+
+function selectDay(idx){
+  activeDayIdx = idx;
+  renderTripsAndDays();
+  renderTimeline();
+}
+
+function addDay(){
+  const t = curTrip();
+  t.days.push({ id: "d" + Date.now(), label: `Day ${t.days.length + 1}`, spots: [] });
+  activeDayIdx = t.days.length - 1;
+  commitTripChange(true);
+}
+
+/* Spots */
+function openSpotModal(spotId=null){
+  const t = curTrip();
+  const day = t.days[activeDayIdx];
+  document.getElementById("addrAcList").classList.add("hidden");
+  if(spotId){
+    const s = day.spots.find(x => x.id === spotId);
+    document.getElementById("spotModalTitle").textContent = "✏️ 編輯行程景點";
+    document.getElementById("editSpotId").value = s.id;
+    document.getElementById("spTime").value = s.time || "10:00";
+    document.getElementById("spCat").value = s.cat || "景點";
+    document.getElementById("spName").value = s.name || "";
+    document.getElementById("spAddr").value = s.addr || "";
+    document.getElementById("spCost").value = s.cost || "";
+    document.getElementById("spNote").value = s.note || "";
+    pendingSpotCoord = (typeof s.lat === "number") ? { lat: s.lat, lon: s.lon } : null;
+    document.getElementById("spCoordTx").textContent = pendingSpotCoord ? `已鎖定座標：${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}` : "尚未鎖定座標";
+  }else{
+    document.getElementById("spotModalTitle").textContent = "📍 新增行程景點";
+    document.getElementById("editSpotId").value = "";
+    document.getElementById("spTime").value = "10:00";
+    document.getElementById("spCat").value = "景點";
+    document.getElementById("spName").value = "";
+    document.getElementById("spAddr").value = "";
+    document.getElementById("spCost").value = "";
+    document.getElementById("spNote").value = "";
+    pendingSpotCoord = null;
+    document.getElementById("spCoordTx").textContent = "尚未鎖定座標";
+  }
+  openModal("spotModal");
+}
+
+async function saveSpot(){
+  const name = document.getElementById("spName").value.trim();
+  if(!name) return showToast("請輸入地點名稱");
+  const addr = document.getElementById("spAddr").value.trim();
+  if(!pendingSpotCoord && (addr || name)){
+    await searchAddressNow(true);
+  }
+  const t = curTrip();
+  const day = t.days[activeDayIdx];
+  const editId = document.getElementById("editSpotId").value;
+  const payload = {
+    id: editId || ("s" + Date.now()),
+    time: document.getElementById("spTime").value || "10:00",
+    cat: document.getElementById("spCat").value,
+    name,
+    addr,
+    cost: Number(document.getElementById("spCost").value) || 0,
+    note: document.getElementById("spNote").value.trim(),
+    lat: pendingSpotCoord ? pendingSpotCoord.lat : null,
+    lon: pendingSpotCoord ? pendingSpotCoord.lon : null
+  };
+  if(editId){
+    const idx = day.spots.findIndex(x => x.id === editId);
+    if(idx >= 0) day.spots[idx] = payload;
+  }else{
+    day.spots.push(payload);
+  }
+  closeModal("spotModal");
+  commitTripChange(true);
+  showToast("行程已儲存並同步");
+}
+
+function deleteSpot(id){
+  const day = curTrip().days[activeDayIdx];
+  day.spots = day.spots.filter(x => x.id !== id);
+  commitTripChange(true);
+}
+
+function spotToExpense(spotId){
+  const t = curTrip();
+  const s = t.days[activeDayIdx].spots.find(x => x.id === spotId);
+  if(!s) return;
+  t.expenses.push({
+    id: "e" + Date.now(),
+    title: s.name,
+    curr: "LOCAL",
+    amt: s.cost,
+    payer: appState.myMemberId,
+    splits: t.members.map(m => m.id)
+  });
+  commitTripChange(true);
+  showToast(`已將「${s.name}」加入分帳！`);
+}
+
+/* Bookings */
+function openBookingModal(){
+  document.getElementById("bkTitle").value = "";
+  document.getElementById("bkCode").value = "";
+  document.getElementById("bkNote").value = "";
+  openModal("bookingModal");
+}
+
+function saveBooking(){
+  const title = document.getElementById("bkTitle").value.trim();
+  if(!title) return showToast("請輸入憑證名稱");
+  curTrip().bookings.push({
+    id: "b" + Date.now(),
+    type: document.getElementById("bkType").value,
+    title,
+    code: document.getElementById("bkCode").value.trim(),
+    note: document.getElementById("bkNote").value.trim()
+  });
+  closeModal("bookingModal");
+  commitTripChange(true);
+}
+
+function deleteBooking(id){
+  const t = curTrip();
+  t.bookings = t.bookings.filter(x => x.id !== id);
+  commitTripChange(true);
+}
+
+/* Expenses */
+function openExpenseModal(){
+  const t = curTrip();
+  document.getElementById("exTitle").value = "";
+  document.getElementById("exAmt").value = "";
+  document.getElementById("exPayer").innerHTML = t.members.map(m =>
+    `<option value="${m.id}" ${m.id===appState.myMemberId?'selected':''}>${m.animal} ${m.name}</option>`
+  ).join("");
+  document.getElementById("exSplitChecks").innerHTML = t.members.map(m =>
+    `<label class="chip lit"><input type="checkbox" value="${m.id}" checked> ${m.animal} ${m.name}</label>`
+  ).join("");
+  openModal("expenseModal");
+}
+
+function saveExpense(){
+  const title = document.getElementById("exTitle").value.trim();
+  const amt = Number(document.getElementById("exAmt").value);
+  if(!title || !amt) return showToast("請填寫項目與金額");
+  const splits = Array.from(document.querySelectorAll("#exSplitChecks input:checked")).map(i => i.value);
+  curTrip().expenses.push({
+    id: "e" + Date.now(),
+    title,
+    curr: document.getElementById("exCurr").value,
+    amt,
+    payer: document.getElementById("exPayer").value,
+    splits: splits.length ? splits : curTrip().members.map(m => m.id)
+  });
+  closeModal("expenseModal");
+  commitTripChange(true);
+}
+
+function deleteExpense(id){
+  const t = curTrip();
+  t.expenses = t.expenses.filter(x => x.id !== id);
+  commitTripChange(true);
+}
+
+/* Wishlist */
+function openWishModal(){
+  document.getElementById("wsName").value = "";
+  document.getElementById("wsAddr").value = "";
+  document.getElementById("wsNote").value = "";
+  openModal("wishModal");
+}
+
+function saveWish(){
+  const name = document.getElementById("wsName").value.trim();
+  if(!name) return showToast("請輸入景點名稱");
+  curTrip().wishlist.push({
+    id: "w" + Date.now(),
+    name,
+    addr: document.getElementById("wsAddr").value.trim(),
+    note: document.getElementById("wsNote").value.trim(),
+    votes: [appState.myMemberId]
+  });
+  closeModal("wishModal");
+  commitTripChange(true);
+}
+
+function toggleWishVote(id){
+  const w = curTrip().wishlist.find(x => x.id === id);
+  if(!w) return;
+  w.votes = w.votes || [];
+  const idx = w.votes.indexOf(appState.myMemberId);
+  if(idx >= 0) w.votes.splice(idx, 1);
+  else w.votes.push(appState.myMemberId);
+  commitTripChange(true);
+}
+
+function promoteWishToDay(id){
+  const t = curTrip();
+  const w = t.wishlist.find(x => x.id === id);
+  if(!w) return;
+  t.days[activeDayIdx].spots.push({
+    id: "s" + Date.now(),
+    time: "14:00",
+    cat: "景點",
+    name: w.name,
+    addr: w.addr || "",
+    cost: 0,
+    note: w.note || ""
+  });
+  commitTripChange(true);
+  showToast(`已排入 ${t.days[activeDayIdx].label}！`);
+}
+
+function deleteWish(id){
+  const t = curTrip();
+  t.wishlist = t.wishlist.filter(x => x.id !== id);
+  commitTripChange(true);
+}
+
+/* Locked Album & Notes */
+function unlockAlbum(){
+  const pin = document.getElementById("pinInput").value.trim();
+  if(pin === (curTrip().albumPin || "0000")){
+    document.getElementById("albumLockCard").classList.add("hidden");
+    document.getElementById("albumContentCard").classList.remove("hidden");
+    renderAlbum();
+    showToast("相簿已解鎖");
+  }else{
+    showToast("密碼錯誤（預設為 0000）");
+  }
+}
+
+function lockAlbum(){
+  document.getElementById("pinInput").value = "";
+  document.getElementById("albumContentCard").classList.add("hidden");
+  document.getElementById("albumLockCard").classList.remove("hidden");
+}
+
+function handleAlbumUpload(ev){
+  const file = ev.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const cvs = document.createElement("canvas");
+      const maxW = 640;
+      const scale = Math.min(1, maxW / img.width);
+      cvs.width = img.width * scale;
+      cvs.height = img.height * scale;
+      cvs.getContext("2d").drawImage(img, 0, 0, cvs.width, cvs.height);
+      curTrip().album.push({
+        id: "a" + Date.now(),
+        name: file.name,
+        data: cvs.toDataURL("image/jpeg", 0.72)
+      });
+      commitTripChange(true);
+      renderAlbum();
+      showToast("憑證已壓縮上傳並同步");
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function deleteAlbum(id){
+  const t = curTrip();
+  t.album = t.album.filter(x => x.id !== id);
+  commitTripChange(true);
+  renderAlbum();
+}
+
+function addNote(){
+  const inp = document.getElementById("noteInp");
+  const text = inp.value.trim();
+  if(!text) return;
+  curTrip().notes.unshift({ id: "n" + Date.now(), author: appState.myMemberId, text });
+  inp.value = "";
+  commitTripChange(true);
+}
+
+function deleteNote(id){
+  const t = curTrip();
+  t.notes = t.notes.filter(x => x.id !== id);
+  commitTripChange(true);
+}
+
+/* Checklist */
+function addCheckItem(){
+  const inp = document.getElementById("checkInp");
+  const text = inp.value.trim();
+  if(!text) return;
+  curTrip().checklist.push({ id: "c" + Date.now(), text, done: false });
+  inp.value = "";
+  commitTripChange(true);
+}
+
+function toggleCheck(id){
+  const c = curTrip().checklist.find(x => x.id === id);
+  if(c) c.done = !c.done;
+  commitTripChange(true);
+}
+
+function deleteCheck(id){
+  const t = curTrip();
+  t.checklist = t.checklist.filter(x => x.id !== id);
+  commitTripChange(true);
+}
+
+/* Members & Settings */
+let selectedAnimalIcon = "🐶";
+function openMemberModal(memId=null){
+  const t = curTrip();
+  if(memId){
+    const m = t.members.find(x => x.id === memId);
+    document.getElementById("editMemId").value = m.id;
+    document.getElementById("memName").value = m.name;
+    document.getElementById("memGroup").value = m.group || "";
+    selectedAnimalIcon = m.animal;
+  }else{
+    document.getElementById("editMemId").value = "";
+    document.getElementById("memName").value = "";
+    document.getElementById("memGroup").value = "個人";
+    selectedAnimalIcon = PURE_ANIMALS[t.members.length % PURE_ANIMALS.length].ico;
+  }
+  renderAnimalPicker();
+  openModal("memberModal");
+}
+
+function renderAnimalPicker(){
+  document.getElementById("animalGrid").innerHTML = PURE_ANIMALS.map(a => `
+    <div class="animal-opt ${selectedAnimalIcon === a.ico ? 'sel' : ''}" onclick="pickAnimal('${a.ico}')">
+      <span>${a.ico}</span>${a.n}
+    </div>
+  `).join("");
+}
+
+function pickAnimal(ico){
+  selectedAnimalIcon = ico;
+  renderAnimalPicker();
+}
+
+function saveMember(){
+  const name = document.getElementById("memName").value.trim();
+  if(!name) return showToast("請輸入旅伴暱稱");
+  const group = document.getElementById("memGroup").value.trim() || "個人";
+  const editId = document.getElementById("editMemId").value;
+  const t = curTrip();
+  if(editId){
+    const m = t.members.find(x => x.id === editId);
+    if(m){ m.name = name; m.group = group; m.animal = selectedAnimalIcon; }
+  }else{
+    const newId = "m" + Date.now();
+    t.members.push({ id: newId, name, group, animal: selectedAnimalIcon });
+  }
+  closeModal("memberModal");
+  commitTripChange(true);
+}
+
+function switchMyIdentity(mid){
+  appState.myMemberId = mid;
+  saveLocalState();
+  renderAll();
+  showToast("已切換您的代表身分");
+}
+
+function deleteMember(mid){
+  const t = curTrip();
+  t.members = t.members.filter(x => x.id !== mid);
+  if(appState.myMemberId === mid && t.members[0]) appState.myMemberId = t.members[0].id;
+  commitTripChange(true);
+}
+
+function selectTheme(hex, soft){
+  applyTheme(hex, soft);
+  saveLocalState();
+  renderSettings();
+}
+
+function updateCurrencySetting(){
+  const t = curTrip();
+  t.currency.code = (document.getElementById("setCurrCode").value.trim() || "JPY").toUpperCase();
+  t.currency.rate = Number(document.getElementById("setCurrRate").value) || 0.215;
+  commitTripChange(true);
+  showToast("已更新匯率設定");
+}
+
+function saveAlbumPin(){
+  const pin = document.getElementById("setAlbumPin").value.trim();
+  if(!/^\d{4}$/.test(pin)) return showToast("請輸入 4 位數字密碼");
+  curTrip().albumPin = pin;
+  document.getElementById("setAlbumPin").value = "";
+  commitTripChange(true);
+  showToast("相簿密碼已更新並同步");
+}
+
+/* Helpers */
+function copyText(txt){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).catch(()=>{});
+  }else{
+    const ta = document.createElement("textarea");
+    ta.value = txt;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+  }
+}
+
+let toastTimer = null;
+function showToast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+/* ================= 10. BOOTSTRAP ================= */
+window.addEventListener("DOMContentLoaded", () => {
+  loadLocalState();
+  applyTheme(appState.theme, appState.themeSoft);
+  setupCountrySearch();
+  initFirebase();
+
+  // Check URL #sync=CODE parameter
+  const hash = window.location.hash || "";
+  const m = hash.match(/sync=([A-Z0-9_]+)/i);
+  if(m && m[1]){
+    const code = m[1].toUpperCase().replace(/^TAKO1_/, "");
+    joinTripByCode(code);
+  }else{
+    bindTripSync(appState.activeTripCode);
+    renderAll();
+  }
+  initWorldMap();
+});
+</script>
+</body>
+</html>
